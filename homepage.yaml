@@ -51,7 +51,7 @@ data:
             description: ArgoCD
         - Pi-Hole:
             icon: https://upload.wikimedia.org/wikipedia/commons/0/00/Pi-hole_Logo.png
-            href: http://192.168.1.111:8888/admin
+            href: http://pihole.my.network/admin
             description: Pi-Hole
         - Beszel:
             icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/beszel-light.png
