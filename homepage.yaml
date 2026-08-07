@@ -63,7 +63,7 @@ data:
             description: System availability
         - MeTube:
             icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/metube.png
-            href: http://192.168.1.111:8082/
+            href: http://metube.my.network/
             description: YouTube Downloader
 
   widgets.yaml: |
