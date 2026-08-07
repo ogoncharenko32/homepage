@@ -45,6 +45,10 @@ data:
               href: https://github.com/ogoncharenko32
   services.yaml: |
     - My Services:
+        - ArgoCD:
+            icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/argo-cd.png
+            href: http://argocd.my.network/
+            description: ArgoCD
         - Pi-Hole:
             icon: https://upload.wikimedia.org/wikipedia/commons/0/00/Pi-hole_Logo.png
             href: http://192.168.1.111:8888/admin
