@@ -41,7 +41,7 @@ data:
   bookmarks.yaml: |
     - Developer:
         - Github:
-            - abbr: Oleksii Goncharenko
+            - abbr: OG
               href: https://github.com/ogoncharenko32
   services.yaml: |
     - My Services:
