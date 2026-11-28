@@ -37,7 +37,30 @@ data:
   #    longhorn:
   #      url: https://longhorn.home.arpa
   custom.css: ""
-  custom.js: ""
+  custom.js: |
+    (function () {
+      var ID = "power-timeline";
+      var SRC = "http://kbot.home.arpa/power.svg";
+      function mount() {
+        if (document.getElementById(ID)) return;
+        var box = document.createElement("div");
+        box.id = ID;
+        box.title = "Електропостачання за 24 години";
+        box.style.cssText = "position:fixed;right:16px;bottom:16px;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.35);z-index:50";
+        var img = document.createElement("img");
+        img.alt = "Світло за 24 години";
+        img.style.display = "block";
+        img.src = SRC;
+        box.appendChild(img);
+        document.body.appendChild(box);
+        setInterval(function () { img.src = SRC + "?t=" + Date.now(); }, 60000);
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", mount);
+      } else {
+        mount();
+      }
+    })();
   bookmarks.yaml: |
     - Developer:
         - Github:
