@@ -35,7 +35,7 @@ data:
   #settings.yaml: |
   #  providers:
   #    longhorn:
-  #      url: https://longhorn.my.network
+  #      url: https://longhorn.home.arpa
   custom.css: ""
   custom.js: ""
   bookmarks.yaml: |
@@ -47,24 +47,28 @@ data:
     - My Services:
         - ArgoCD:
             icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/argo-cd.png
-            href: http://argocd.my.network/
+            href: http://argocd.home.arpa/
             description: ArgoCD
         - Pi-Hole:
             icon: https://upload.wikimedia.org/wikipedia/commons/0/00/Pi-hole_Logo.png
-            href: http://pihole.my.network/admin
+            href: http://pihole.home.arpa/admin/
             description: Pi-Hole
         - Beszel:
             icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/beszel-light.png
-            href: http://192.168.1.111:8090/
+            href: http://beszel.home.arpa:8090/
             description: Monitoring
         - Uptime Kuma:
             icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/uptime-kuma.png
-            href: http://192.168.1.111:3001/dashboard
+            href: http://uptime-kuma.home.arpa:3001/dashboard
             description: System availability
         - MeTube:
             icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/metube.png
-            href: http://metube.my.network/
+            href: http://metube.home.arpa/
             description: YouTube Downloader
+        - Home Assistant:
+            icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/home-assistant.png
+            href: http://homeassistant.home.arpa/
+            description: Home Automation
 
   widgets.yaml: |
     - kubernetes:
@@ -219,7 +223,7 @@ spec:
                 fieldRef:
                   fieldPath: status.podIP
             - name: HOMEPAGE_ALLOWED_HOSTS
-              value: "$(MY_POD_IP):3000,gethomepage.dev,homepage.my.network" # See gethomepage.dev/installation/#homepage_allowed_hosts . Value before the comma is required for the k8s probe
+              value: "$(MY_POD_IP):3000,gethomepage.dev,homepage.home.arpa" # See gethomepage.dev/installation/#homepage_allowed_hosts . Value before the comma is required for the k8s probe
           ports:
             - name: http
               containerPort: 3000
@@ -283,7 +287,7 @@ metadata:
     gethomepage.dev/name: Homepage
 spec:
   rules:
-    - host: "homepage.my.network"
+    - host: "homepage.home.arpa"
       http:
         paths:
           - path: "/"
