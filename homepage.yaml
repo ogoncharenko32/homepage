@@ -39,17 +39,180 @@ data:
   custom.css: ""
   custom.js: |
     (function () {
-      var SRC = "http://kbot.home.arpa/power.svg";
+      var API = "http://kbot.home.arpa/power.json";
+      var HOUR = 3600e3, DAY = 24 * HOUR;
+      var COLORS = { 1: "#22c55e", 0: "#ef4444", "-1": "#4b5563" };
+      var SPANS = [[24, "Доба"], [12, "12 год"], [6, "6 год"], [3, "3 год"], [1, "1 год"]];
+      var TICKS = { 24: 2 * HOUR, 12: HOUR, 6: 30 * 60e3, 3: 15 * 60e3, 1: 5 * 60e3 };
+
+      var events = [];
+      var dayStart = startOfDay(Date.now()); // local midnight of the viewed day
+      var span = 24;                          // visible hours
+      var offset = null;                      // ms from dayStart; null = follow "now" / start
+
+      function startOfDay(ms) { var d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+      function pad(n) { return (n < 10 ? "0" : "") + n; }
+      function hm(ms) { var d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+      function dmy(ms) { var d = new Date(ms); return pad(d.getDate()) + "." + pad(d.getMonth() + 1); }
+      function dur(ms) {
+        var m = Math.round(ms / 60e3), h = Math.floor(m / 60);
+        m = m % 60;
+        return h ? h + " год" + (m ? " " + m + " хв" : "") : m + " хв";
+      }
+      function dayLabel(ms) {
+        var diff = Math.round((startOfDay(Date.now()) - ms) / DAY);
+        var name = diff === 0 ? "Сьогодні" : diff === 1 ? "Вчора" : "";
+        var wd = ["нд", "пн", "вт", "ср", "чт", "пт", "сб"][new Date(ms).getDay()];
+        return (name ? name + ", " : "") + dmy(ms) + " (" + wd + ")";
+      }
+
+      function stateAt(t) {
+        var s = -1;
+        for (var i = 0; i < events.length; i++) {
+          if (new Date(events[i].at).getTime() > t) break;
+          s = events[i].up ? 1 : 0;
+        }
+        return s;
+      }
+
+      // Segments of constant state clipped to [from, to].
+      function segments(from, to) {
+        var cuts = [from];
+        events.forEach(function (e) {
+          var t = new Date(e.at).getTime();
+          if (t > from && t < to) cuts.push(t);
+        });
+        cuts.push(to);
+        var out = [];
+        for (var i = 0; i < cuts.length - 1; i++) {
+          out.push({ from: cuts[i], to: cuts[i + 1], state: stateAt(cuts[i]) });
+        }
+        return out;
+      }
+
       var box = document.createElement("div");
       box.id = "power-timeline";
-      box.title = "Електропостачання за 24 години";
-      box.style.cssText = "flex:0 0 100%;width:100%;margin-top:12px";
-      var img = document.createElement("img");
-      img.alt = "Світло за 24 години";
-      img.style.cssText = "display:block;width:100%;height:auto";
-      img.src = SRC;
-      box.appendChild(img);
-      setInterval(function () { img.src = SRC + "?t=" + Date.now(); }, 60000);
+      box.style.cssText = "flex:0 0 100%;width:100%;margin-top:12px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.25);color:#e5e7eb;font-size:13px;position:relative";
+      box.innerHTML =
+        '<div class="pt-head" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">' +
+        '<b style="margin-right:6px">💡 Світло</b>' +
+        '<button data-a="prev">◀</button><span class="pt-day" style="min-width:140px;text-align:center"></span><button data-a="next">▶</button>' +
+        '<button data-a="today">Сьогодні</button>' +
+        '<span style="flex:1"></span><span class="pt-spans"></span></div>' +
+        '<svg class="pt-svg" width="100%" style="display:block;cursor:crosshair"></svg>' +
+        '<input class="pt-pan" type="range" min="0" max="100" step="1" style="width:100%;margin:4px 0 0">' +
+        '<div class="pt-sum" style="margin-top:4px;color:#9ca3af"></div>' +
+        '<div class="pt-tip" style="display:none;position:absolute;pointer-events:none;background:#111827;border:1px solid #374151;border-radius:6px;padding:3px 8px;white-space:nowrap;z-index:60"></div>';
+      box.querySelectorAll("button").forEach(function (b) { styleBtn(b, false); });
+
+      var svg = box.querySelector(".pt-svg");
+      var pan = box.querySelector(".pt-pan");
+      var tip = box.querySelector(".pt-tip");
+      var spansEl = box.querySelector(".pt-spans");
+
+      function styleBtn(b, active) {
+        b.style.cssText = "padding:2px 8px;border-radius:5px;border:1px solid #4b5563;cursor:pointer;color:#e5e7eb;background:" + (active ? "#2563eb" : "rgba(255,255,255,.08)");
+      }
+
+      function view() {
+        var maxOff = DAY - span * HOUR;
+        var off = offset;
+        if (off === null) {
+          var now = Date.now();
+          // Default: the window ends at "now" for today, starts at midnight otherwise.
+          off = dayStart === startOfDay(now) ? Math.min(Math.max(now - dayStart - span * HOUR / 2, 0), maxOff) : 0;
+          if (span === 24) off = 0;
+        }
+        off = Math.min(Math.max(off, 0), maxOff);
+        return { from: dayStart + off, to: dayStart + off + span * HOUR, off: off, maxOff: maxOff };
+      }
+
+      function render() {
+        var v = view(), W = 960, H = 64, BAR = 26, now = Date.now();
+        var x = function (t) { return (t - v.from) / (v.to - v.from) * W; };
+        var s = '<rect width="' + W + '" height="' + BAR + '" rx="3" fill="#1f2937"/>';
+        var downTotal = 0, list = [];
+        segments(v.from, v.to).forEach(function (g) {
+          var end = Math.min(g.to, now), start = g.from;
+          if (end <= start) return; // future
+          s += '<rect x="' + x(start).toFixed(1) + '" width="' + Math.max(x(end) - x(start), 0.5).toFixed(1) +
+            '" height="' + BAR + '" fill="' + COLORS[g.state] + '"/>';
+          if (g.state === 0) { downTotal += end - start; list.push({ from: start, to: end }); }
+        });
+        for (var t = Math.ceil(v.from / TICKS[span]) * TICKS[span]; t <= v.to; t += TICKS[span]) {
+          var px = x(t), anchor = px < 18 ? "start" : px > W - 18 ? "end" : "middle";
+          s += '<line x1="' + px.toFixed(1) + '" x2="' + px.toFixed(1) + '" y1="' + BAR + '" y2="' + (BAR + 5) + '" stroke="#9ca3af"/>' +
+            '<text x="' + px.toFixed(1) + '" y="' + (BAR + 18) + '" text-anchor="' + anchor + '" fill="#9ca3af" font-size="11">' + hm(t) + '</text>';
+        }
+        if (now >= v.from && now <= v.to) {
+          s += '<line x1="' + x(now).toFixed(1) + '" x2="' + x(now).toFixed(1) + '" y1="0" y2="' + (BAR + 5) + '" stroke="#fff" stroke-width="2"/>';
+        }
+        svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+        svg.innerHTML = s;
+
+        box.querySelector(".pt-day").textContent = dayLabel(dayStart);
+        var isToday = dayStart >= startOfDay(now);
+        box.querySelector('[data-a="next"]').disabled = isToday;
+        box.querySelector('[data-a="next"]').style.opacity = isToday ? 0.4 : 1;
+
+        spansEl.innerHTML = "";
+        SPANS.forEach(function (sp) {
+          var b = document.createElement("button");
+          b.textContent = sp[1];
+          b.dataset.span = sp[0];
+          styleBtn(b, sp[0] === span);
+          spansEl.appendChild(b);
+        });
+
+        pan.style.display = span === 24 ? "none" : "block";
+        pan.max = v.maxOff / 60e3;
+        pan.value = v.off / 60e3;
+
+        var sum = "Інтервал " + hm(v.from) + "–" + (v.to - dayStart >= DAY ? "24:00" : hm(v.to)) + ": ";
+        sum += list.length ? "без світла " + dur(downTotal) + " — " +
+          list.map(function (o) { return hm(o.from) + "–" + hm(o.to) + " (" + dur(o.to - o.from) + ")"; }).join(", ")
+          : "відключень не було";
+        box.querySelector(".pt-sum").textContent = sum;
+      }
+
+      box.addEventListener("click", function (e) {
+        var a = e.target.dataset && e.target.dataset.a, sp = e.target.dataset && e.target.dataset.span;
+        if (sp) { span = +sp; offset = null; }
+        else if (a === "prev") { dayStart = startOfDay(dayStart - 12 * HOUR); offset = null; }
+        else if (a === "next" && dayStart < startOfDay(Date.now())) { dayStart = startOfDay(dayStart + DAY + 12 * HOUR); offset = null; }
+        else if (a === "today") { dayStart = startOfDay(Date.now()); offset = null; }
+        else return;
+        render();
+      });
+      pan.addEventListener("input", function () { offset = pan.value * 60e3; render(); });
+
+      svg.addEventListener("mousemove", function (e) {
+        var r = svg.getBoundingClientRect(), v = view();
+        var t = v.from + (e.clientX - r.left) / r.width * (v.to - v.from), now = Date.now();
+        var txt;
+        if (t > now) txt = hm(t) + " — ще не настало";
+        else {
+          var s = stateAt(t);
+          var seg = segments(v.from - DAY, v.to + DAY).filter(function (g) { return t >= g.from && t < g.to; })[0];
+          txt = hm(t) + " — " + (s === 1 ? "світло є" : s === 0 ? "світла немає" : "немає даних");
+          if (seg && s !== -1) txt += " (" + hm(seg.from) + "–" + hm(Math.min(seg.to, now)) + ", " + dur(Math.min(seg.to, now) - seg.from) + ")";
+        }
+        var br = box.getBoundingClientRect();
+        tip.textContent = txt;
+        tip.style.display = "block";
+        tip.style.left = Math.min(e.clientX - br.left + 12, br.width - tip.offsetWidth - 8) + "px";
+        tip.style.top = (e.clientY - br.top - 34) + "px";
+      });
+      svg.addEventListener("mouseleave", function () { tip.style.display = "none"; });
+
+      function load() {
+        fetch(API, { cache: "no-store" }).then(function (r) { return r.json(); })
+          .then(function (d) { events = d || []; render(); })
+          .catch(function () { box.querySelector(".pt-sum").textContent = "Не вдалося завантажити дані з kbot"; });
+      }
+      load();
+      setInterval(load, 60000);
+      render();
 
       // React may re-render the widgets bar, so re-attach when needed.
       function attach() {
