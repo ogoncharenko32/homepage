@@ -39,27 +39,25 @@ data:
   custom.css: ""
   custom.js: |
     (function () {
-      var ID = "power-timeline";
       var SRC = "http://kbot.home.arpa/power.svg";
-      function mount() {
-        if (document.getElementById(ID)) return;
-        var box = document.createElement("div");
-        box.id = ID;
-        box.title = "Електропостачання за 24 години";
-        box.style.cssText = "position:fixed;right:16px;bottom:16px;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.35);z-index:50";
-        var img = document.createElement("img");
-        img.alt = "Світло за 24 години";
-        img.style.display = "block";
-        img.src = SRC;
-        box.appendChild(img);
-        document.body.appendChild(box);
-        setInterval(function () { img.src = SRC + "?t=" + Date.now(); }, 60000);
+      var box = document.createElement("div");
+      box.id = "power-timeline";
+      box.title = "Електропостачання за 24 години";
+      box.style.cssText = "display:flex;align-items:center;margin-left:auto;padding:2px 6px";
+      var img = document.createElement("img");
+      img.alt = "Світло за 24 години";
+      img.style.display = "block";
+      img.src = SRC;
+      box.appendChild(img);
+      setInterval(function () { img.src = SRC + "?t=" + Date.now(); }, 60000);
+
+      // React may re-render the widgets bar, so re-attach when needed.
+      function attach() {
+        var bar = document.getElementById("information-widgets");
+        if (bar && box.parentNode !== bar) bar.appendChild(box);
       }
-      if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", mount);
-      } else {
-        mount();
-      }
+      new MutationObserver(attach).observe(document.documentElement, { childList: true, subtree: true });
+      attach();
     })();
   bookmarks.yaml: |
     - Developer:
