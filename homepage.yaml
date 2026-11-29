@@ -43,10 +43,10 @@ data:
       var box = document.createElement("div");
       box.id = "power-timeline";
       box.title = "Електропостачання за 24 години";
-      box.style.cssText = "display:flex;align-items:center;margin-left:auto;padding:2px 6px";
+      box.style.cssText = "flex:0 0 100%;width:100%;margin-top:12px";
       var img = document.createElement("img");
       img.alt = "Світло за 24 години";
-      img.style.display = "block";
+      img.style.cssText = "display:block;width:100%;height:auto";
       img.src = SRC;
       box.appendChild(img);
       setInterval(function () { img.src = SRC + "?t=" + Date.now(); }, 60000);
