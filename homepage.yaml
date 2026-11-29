@@ -40,12 +40,14 @@ data:
   custom.js: |
     (function () {
       var API = "http://kbot.home.arpa/power.json";
+      var SCHEDULE_API = "http://kbot.home.arpa/schedule.json";
       var HOUR = 3600e3, DAY = 24 * HOUR;
       var COLORS = { 1: "#22c55e", 0: "#ef4444", "-1": "#4b5563" };
       var SPANS = [[24, "Доба"], [12, "12 год"], [6, "6 год"], [3, "3 год"], [1, "1 год"]];
       var TICKS = { 24: 2 * HOUR, 12: HOUR, 6: 30 * 60e3, 3: 15 * 60e3, 1: 5 * 60e3 };
 
       var events = [];
+      var planned = []; // [{from, to}] in ms, scheduled outages
       var dayStart = startOfDay(Date.now()); // local midnight of the viewed day
       var span = 24;                          // visible hours
       var offset = null;                      // ms from dayStart; null = follow "now" / start
@@ -75,6 +77,10 @@ data:
         return s;
       }
 
+      function plannedAt(t) {
+        return planned.some(function (p) { return t >= p.from && t < p.to; });
+      }
+
       // Segments of constant state clipped to [from, to].
       function segments(from, to) {
         var cuts = [from];
@@ -95,7 +101,7 @@ data:
       box.style.cssText = "flex:0 0 100%;width:100%;margin-top:12px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.25);color:#e5e7eb;font-size:13px;position:relative";
       box.innerHTML =
         '<div class="pt-head" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">' +
-        '<b style="margin-right:6px">💡 Світло</b>' +
+        '<b style="margin-right:6px">💡 Світло</b><span style="color:#f59e0b;font-size:11px">■ за графіком</span>' +
         '<button data-a="prev">◀</button><span class="pt-day" style="min-width:140px;text-align:center"></span><button data-a="next">▶</button>' +
         '<button data-a="today">Сьогодні</button>' +
         '<span style="flex:1"></span><span class="pt-spans"></span></div>' +
@@ -128,24 +134,33 @@ data:
       }
 
       function render() {
-        var v = view(), W = 960, H = 64, BAR = 26, now = Date.now();
+        var v = view(), W = 960, TOP = 16, H = 70, BAR = 26, now = Date.now();
         var x = function (t) { return (t - v.from) / (v.to - v.from) * W; };
-        var s = '<rect width="' + W + '" height="' + BAR + '" rx="3" fill="#1f2937"/>';
+        var s = '<rect y="0" width="' + W + '" height="11" rx="2" fill="#1f2937"/>' +
+          '<rect y="' + TOP + '" width="' + W + '" height="' + BAR + '" rx="3" fill="#1f2937"/>';
+        var plannedTotal = 0, plannedList = [];
+        planned.forEach(function (p) {
+          var a = Math.max(p.from, v.from), b = Math.min(p.to, v.to);
+          if (b <= a) return;
+          s += '<rect x="' + x(a).toFixed(1) + '" y="0" width="' + Math.max(x(b) - x(a), 0.5).toFixed(1) + '" height="11" rx="2" fill="#f59e0b"/>';
+          plannedTotal += b - a;
+          plannedList.push({ from: a, to: b });
+        });
         var downTotal = 0, list = [];
         segments(v.from, v.to).forEach(function (g) {
           var end = Math.min(g.to, now), start = g.from;
           if (end <= start) return; // future
           s += '<rect x="' + x(start).toFixed(1) + '" width="' + Math.max(x(end) - x(start), 0.5).toFixed(1) +
-            '" height="' + BAR + '" fill="' + COLORS[g.state] + '"/>';
+            '" y="' + TOP + '" height="' + BAR + '" fill="' + COLORS[g.state] + '"/>';
           if (g.state === 0) { downTotal += end - start; list.push({ from: start, to: end }); }
         });
         for (var t = Math.ceil(v.from / TICKS[span]) * TICKS[span]; t <= v.to; t += TICKS[span]) {
           var px = x(t), anchor = px < 18 ? "start" : px > W - 18 ? "end" : "middle";
-          s += '<line x1="' + px.toFixed(1) + '" x2="' + px.toFixed(1) + '" y1="' + BAR + '" y2="' + (BAR + 5) + '" stroke="#9ca3af"/>' +
-            '<text x="' + px.toFixed(1) + '" y="' + (BAR + 18) + '" text-anchor="' + anchor + '" fill="#9ca3af" font-size="11">' + hm(t) + '</text>';
+          s += '<line x1="' + px.toFixed(1) + '" x2="' + px.toFixed(1) + '" y1="' + (TOP + BAR) + '" y2="' + (TOP + BAR + 5) + '" stroke="#9ca3af"/>' +
+            '<text x="' + px.toFixed(1) + '" y="' + (TOP + BAR + 18) + '" text-anchor="' + anchor + '" fill="#9ca3af" font-size="11">' + hm(t) + '</text>';
         }
         if (now >= v.from && now <= v.to) {
-          s += '<line x1="' + x(now).toFixed(1) + '" x2="' + x(now).toFixed(1) + '" y1="0" y2="' + (BAR + 5) + '" stroke="#fff" stroke-width="2"/>';
+          s += '<line x1="' + x(now).toFixed(1) + '" x2="' + x(now).toFixed(1) + '" y1="0" y2="' + (TOP + BAR + 5) + '" stroke="#fff" stroke-width="2"/>';
         }
         svg.setAttribute("viewBox", "0 0 " + W + " " + H);
         svg.innerHTML = s;
@@ -172,6 +187,8 @@ data:
         sum += list.length ? "без світла " + dur(downTotal) + " — " +
           list.map(function (o) { return hm(o.from) + "–" + hm(o.to) + " (" + dur(o.to - o.from) + ")"; }).join(", ")
           : "відключень не було";
+        sum += " · За графіком: " + (plannedList.length ? dur(plannedTotal) + " — " +
+          plannedList.map(function (o) { return hm(o.from) + "–" + hm(o.to); }).join(", ") : "відключень немає");
         box.querySelector(".pt-sum").textContent = sum;
       }
 
@@ -190,13 +207,14 @@ data:
         var r = svg.getBoundingClientRect(), v = view();
         var t = v.from + (e.clientX - r.left) / r.width * (v.to - v.from), now = Date.now();
         var txt;
-        if (t > now) txt = hm(t) + " — ще не настало";
+        if (t > now) txt = hm(t) + " — ще не настало" + (plannedAt(t) ? " · за графіком: відключення" : "");
         else {
           var s = stateAt(t);
           var seg = segments(v.from - DAY, v.to + DAY).filter(function (g) { return t >= g.from && t < g.to; })[0];
           txt = hm(t) + " — " + (s === 1 ? "світло є" : s === 0 ? "світла немає" : "немає даних");
           if (seg && s !== -1) txt += " (" + hm(seg.from) + "–" + hm(Math.min(seg.to, now)) + ", " + dur(Math.min(seg.to, now) - seg.from) + ")";
         }
+        if (plannedAt(t)) txt += " · за графіком: відключення";
         var br = box.getBoundingClientRect();
         tip.textContent = txt;
         tip.style.display = "block";
@@ -210,8 +228,19 @@ data:
           .then(function (d) { events = d || []; render(); })
           .catch(function () { box.querySelector(".pt-sum").textContent = "Не вдалося завантажити дані з kbot"; });
       }
+      function loadSchedule() {
+        fetch(SCHEDULE_API, { cache: "no-store" }).then(function (r) { return r.json(); })
+          .then(function (d) {
+            planned = ((d && d.intervals) || []).map(function (i) {
+              return { from: new Date(i.from).getTime(), to: new Date(i.to).getTime() };
+            });
+            render();
+          }).catch(function () {});
+      }
       load();
+      loadSchedule();
       setInterval(load, 60000);
+      setInterval(loadSchedule, 5 * 60000);
       render();
 
       // React may re-render the widgets bar, so re-attach when needed.
