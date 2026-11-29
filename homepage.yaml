@@ -101,7 +101,7 @@ data:
       box.style.cssText = "flex:0 0 100%;width:100%;margin-top:12px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.25);color:#e5e7eb;font-size:13px;position:relative";
       box.innerHTML =
         '<div class="pt-head" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">' +
-        '<b style="margin-right:6px">💡 Світло</b><span style="color:#f59e0b;font-size:11px">■ за графіком</span>' +
+        '<b style="margin-right:6px">💡 Графік електроенергії</b><span style="color:#f59e0b;font-size:11px">■ за графіком</span>' +
         '<button data-a="prev">◀</button><span class="pt-day" style="min-width:140px;text-align:center"></span><button data-a="next">▶</button>' +
         '<button data-a="today">Сьогодні</button>' +
         '<span style="flex:1"></span><span class="pt-spans"></span></div>' +
