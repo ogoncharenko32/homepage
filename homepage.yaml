@@ -270,6 +270,10 @@ data:
             icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/beszel-light.png
             href: http://beszel.home.arpa:8090/
             description: Monitoring
+        - Grafana:
+            icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/grafana.png
+            href: http://192.168.1.111:30080/
+            description: Raspberry Pi and container metrics
         - Uptime Kuma:
             icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/uptime-kuma.png
             href: http://uptime-kuma.home.arpa:3001/dashboard
